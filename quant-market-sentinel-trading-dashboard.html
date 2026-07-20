@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Quant Market Sentinel</title>
+<style>
+  /* ─────────────────────────────────────────
+     RESET & BASE
+  ───────────────────────────────────────── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:          #121212;
+    --panel:       #1E1E1E;
+    --panel-alt:   #252525;
+    --border:      #2a2a2a;
+    --text:        #e0e0e0;
+    --muted:       #888;
+    --accent:      #3b82d4;
+    --green:       #00FF00;
+    --red:         #FF3333;
+    --yellow:      #f5c518;
+    --sidebar-w:   220px;
+    --topbar-h:    52px;
+    --radius:      6px;
+    --font:        -apple-system, "Segoe UI", system-ui, sans-serif;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  /* ─────────────────────────────────────────
+     APP SHELL
+  ───────────────────────────────────────── */
+  .app-shell {
+    display: grid;
+    grid-template-columns: var(--sidebar-w) 1fr;
+    grid-template-rows: var(--topbar-h) 1fr;
+    grid-template-areas:
+      "sidebar topbar"
+      "sidebar content";
+    min-height: 100vh;
+  }
+
+  /* ─────────────────────────────────────────
+     SIDEBAR
+  ───────────────────────────────────────── */
+  .sidebar {
+    grid-area: sidebar;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  .sidebar-brand {
+    padding: 16px 18px 14px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .sidebar-brand .brand-icon {
+    width: 28px; height: 28px;
+    background: var(--accent);
+    border-radius: 5px;
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .brand-icon svg { width: 16px; height: 16px; }
+
+  .brand-title    { font-size: 12.5px; font-weight: 700; letter-spacing: .04em; color: #fff; line-height: 1.2; }
+  .brand-subtitle { font-size: 10px; color: var(--muted); letter-spacing: .06em; }
+
+  .sidebar-nav { flex: 1; padding: 12px 0; }
+
+  .nav-section-label {
+    font-size: 10px;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 10px 18px 4px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 18px;
+    color: #b0b0b0;
+    cursor: pointer;
+    border-left: 3px solid transparent;
+    transition: background .15s, color .15s, border-color .15s;
+    user-select: none;
+  }
+
+  .nav-item:hover, .nav-item.active {
+    background: rgba(59,130,212,.1);
+    color: #fff;
+    border-left-color: var(--accent);
+  }
+
+  .nav-icon { width: 16px; height: 16px; opacity: .75; flex-shrink: 0; }
+  .nav-item:hover .nav-icon, .nav-item.active .nav-icon { opacity: 1; }
+
+  .sidebar-footer {
+    padding: 12px 18px;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .status-dot {
+    display: inline-block;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    margin-right: 5px;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: .3; }
+  }
+
+  /* ─────────────────────────────────────────
+     TOP BAR + TICKER
+  ───────────────────────────────────────── */
+  .topbar {
+    grid-area: topbar;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 18px;
+    gap: 14px;
+    overflow: hidden;
+  }
+
+  .topbar-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .ticker-track {
+    display: flex;
+    gap: 22px;
+    overflow: hidden;
+    flex: 1;
+  }
+
+  .ticker-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    font-size: 12.5px;
+  }
+
+  .ticker-symbol { font-weight: 700; color: #ccc; letter-spacing: .04em; }
+
+  .ticker-price {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    transition: color .3s;
+  }
+
+  .ticker-change {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    padding: 1px 5px;
+    border-radius: 3px;
+  }
+
+  .up     { color: var(--green); }
+  .down   { color: var(--red);   }
+  .up-bg  { background: rgba(0,255,0,.12);   color: var(--green); }
+  .down-bg{ background: rgba(255,51,51,.12); color: var(--red);   }
+
+  .topbar-right {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .avatar {
+    width: 28px; height: 28px;
+    border-radius: 50%;
+    background: var(--accent);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; color: #fff;
+  }
+
+  /* ─────────────────────────────────────────
+     MAIN CONTENT
+  ───────────────────────────────────────── */
+  .content {
+    grid-area: content;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow-y: auto;
+  }
+
+  /* ── PAGE SECTIONS (SPA switching) ──── */
+  .page-section { display: none; flex-direction: column; gap: 16px; }
+  .page-section.active { display: flex; }
+
+  /* ─────────────────────────────────────────
+     KPI CARDS
+  ───────────────────────────────────────── */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+  }
+
+  .kpi-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .kpi-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--muted);
+  }
+
+  .kpi-value {
+    font-size: 22px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.1;
+  }
+
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .kpi-badge {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    font-weight: 600;
+  }
+
+  /* ─────────────────────────────────────────
+     MID SECTION
+  ───────────────────────────────────────── */
+  .mid-row {
+    display: grid;
+    grid-template-columns: 1fr 280px;
+    gap: 12px;
+  }
+
+  .chart-panel, .sentiment-panel, .trades-panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .panel-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #ddd;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .panel-actions { display: flex; gap: 6px; }
+
+  .btn-pill {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+
+  .btn-pill:hover, .btn-pill.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .chart-body {
+    flex: 1;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .chart-svg-wrap { flex: 1; min-height: 200px; }
+  .chart-svg-wrap svg { width: 100%; height: 100%; min-height: 200px; }
+
+  /* ─────────────────────────────────────────
+     SENTIMENT PANEL
+  ───────────────────────────────────────── */
+  .sentiment-body {
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    flex: 1;
+  }
+
+  .sentiment-score-block { display: flex; flex-direction: column; gap: 6px; }
+
+  .score-label {
+    font-size: 11px;
+    color: var(--muted);
+    display: flex;
+    justify-content: space-between;
+  }
+
+  .score-bar-track {
+    height: 7px;
+    background: var(--panel-alt);
+    border-radius: 4px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+
+  .score-bar-fill { height: 100%; border-radius: 4px; transition: width .5s ease; }
+  .fill-green { background: var(--green); }
+  .fill-red   { background: var(--red); }
+
+  .nlp-news { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+
+  .news-item {
+    background: var(--panel-alt);
+    border-radius: 4px;
+    padding: 8px 10px;
+    border-left: 3px solid var(--border);
+    font-size: 11.5px;
+    color: #bbb;
+    line-height: 1.4;
+  }
+
+  .news-item.bull { border-left-color: var(--green); }
+  .news-item.bear { border-left-color: var(--red); }
+
+  .news-tag { font-size: 10px; font-weight: 700; letter-spacing: .04em; margin-bottom: 3px; }
+  .news-tag.bull { color: var(--green); }
+  .news-tag.bear { color: var(--red); }
+
+  /* ─────────────────────────────────────────
+     TRADES TABLE
+  ───────────────────────────────────────── */
+  .table-wrap { overflow-x: auto; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+
+  thead tr { background: var(--panel-alt); border-bottom: 1px solid var(--border); }
+
+  th {
+    padding: 9px 14px;
+    text-align: left;
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    color: var(--muted);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  td {
+    padding: 9px 14px;
+    border-bottom: 1px solid var(--border);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr { transition: background .25s; }
+  tbody tr:hover { background: rgba(255,255,255,.03); }
+
+  @keyframes rowFlash {
+    0%   { background: rgba(59,130,212,.28); }
+    100% { background: transparent; }
+  }
+
+  tbody tr.flash { animation: rowFlash .65s ease-out forwards; }
+
+  .badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 3px;
+    letter-spacing: .04em;
+  }
+
+  .badge-long  { background: rgba(0,255,0,.15);    color: var(--green); }
+  .badge-short { background: rgba(255,51,51,.15);  color: var(--red);   }
+  .badge-open  { background: rgba(59,130,212,.15); color: #7ab4f5; }
+
+  /* ─────────────────────────────────────────
+     PLACEHOLDER PAGE PANELS
+  ───────────────────────────────────────── */
+  .page-hero {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 40px 32px;
+  }
+
+  .page-hero h2 { font-size: 20px; font-weight: 700; color: #fff; margin-bottom: 8px; }
+  .page-hero p  { color: var(--muted); font-size: 13px; max-width: 520px; line-height: 1.7; }
+
+  .placeholder-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+
+  .placeholder-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .placeholder-card h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+  .placeholder-card .big-num { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  .placeholder-bar-row { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); }
+  .mini-bar-track { flex: 1; height: 5px; background: var(--panel-alt); border-radius: 3px; overflow: hidden; border: 1px solid var(--border); }
+  .mini-bar-fill  { height: 100%; border-radius: 3px; }
+
+  .risk-table th { padding: 8px 12px; text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); background: var(--panel-alt); }
+  .risk-table td { padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  .risk-table tbody tr:last-child td { border-bottom: none; }
+
+  .settings-group { display: flex; flex-direction: column; gap: 8px; }
+  .settings-group label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+  .settings-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; background: var(--panel-alt); border-radius: var(--radius); border: 1px solid var(--border); font-size: 13px; }
+  .settings-row span { color: #ccc; }
+
+  .toggle {
+    width: 34px; height: 18px;
+    background: var(--border);
+    border-radius: 9px;
+    position: relative;
+    cursor: pointer;
+    transition: background .2s;
+    flex-shrink: 0;
+  }
+  .toggle.on { background: var(--accent); }
+  .toggle::after {
+    content: "";
+    position: absolute;
+    top: 3px; left: 3px;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform .2s;
+  }
+  .toggle.on::after { transform: translateX(16px); }
+
+  /* ─────────────────────────────────────────
+     MISC
+  ───────────────────────────────────────── */
+  .divider { width: 1px; height: 20px; background: var(--border); }
+
+  @media (max-width: 900px) {
+    .app-shell { grid-template-columns: 1fr; grid-template-areas: "topbar" "content"; }
+    .sidebar   { display: none; }
+    .kpi-row   { grid-template-columns: repeat(2, 1fr); }
+    .mid-row   { grid-template-columns: 1fr; }
+    .placeholder-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="app-shell">
+
+  <!-- ═══════════════════════════════════════
+       SIDEBAR
+  ═══════════════════════════════════════ -->
+  <aside class="sidebar" role="navigation" aria-label="Primary navigation">
+    <div class="sidebar-brand">
+      <div class="brand-icon" aria-hidden="true">
+        <svg viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="1,12 5,7 9,10 15,3"/>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">QMS</div>
+        <div class="brand-subtitle">Market Sentinel</div>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section-label">Main</div>
+      <div class="nav-item active" role="button" tabindex="0" data-page="page-dashboard" aria-current="page">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="1" y="1" width="6" height="6" rx="1"/><rect x="9" y="1" width="6" height="6" rx="1"/>
+          <rect x="1" y="9" width="6" height="6" rx="1"/><rect x="9" y="9" width="6" height="6" rx="1"/>
+        </svg>
+        Dashboard
+      </div>
+      <div class="nav-item" role="button" tabindex="0" data-page="page-backtest">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="1,13 5,8 9,10 15,3"/>
+          <circle cx="5" cy="8" r="1.5" fill="currentColor" stroke="none"/>
+          <circle cx="9" cy="10" r="1.5" fill="currentColor" stroke="none"/>
+        </svg>
+        Algorithm Backtesting
+      </div>
+      <div class="nav-item" role="button" tabindex="0" data-page="page-risk">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M8 1L15 13H1L8 1Z"/>
+          <line x1="8" y1="6" x2="8" y2="9"/>
+          <circle cx="8" cy="11" r=".6" fill="currentColor" stroke="none"/>
+        </svg>
+        Risk Management
+      </div>
+      <div class="nav-section-label">System</div>
+      <div class="nav-item" role="button" tabindex="0" data-page="page-settings">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="8" cy="8" r="2.5"/>
+          <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.05 3.05l1.42 1.42M11.54 11.54l1.41 1.41M3.05 12.95l1.42-1.42M11.54 4.46l1.41-1.41"/>
+        </svg>
+        Settings
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <span class="status-dot" aria-hidden="true"></span>
+      Live Feed Active
+    </div>
+  </aside>
+
+  <!-- ═══════════════════════════════════════
+       TOP BAR — LIVE TICKER
+  ═══════════════════════════════════════ -->
+  <header class="topbar" role="banner" aria-label="Live market ticker">
+    <span class="topbar-label">Live ▸</span>
+    <div class="ticker-track" id="tickerTrack" aria-live="polite" aria-atomic="false"></div>
+    <div class="topbar-right">
+      <div class="divider" aria-hidden="true"></div>
+      <span style="font-size:12px;color:var(--muted)" id="clockDisplay"></span>
+      <div class="divider" aria-hidden="true"></div>
+      <div class="avatar" title="Trader Profile">QT</div>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════════
+       MAIN CONTENT — all pages live here
+  ═══════════════════════════════════════ -->
+  <main class="content" id="mainContent">
+
+    <!-- ══════════════════════════════════════
+         PAGE: DASHBOARD
+    ═══════════════════════════════════════ -->
+    <section class="page-section active" id="page-dashboard" aria-label="Dashboard">
+
+      <div class="kpi-row">
+        <article class="kpi-card">
+          <div class="kpi-label">Portfolio Value</div>
+          <div class="kpi-value" style="color:#fff;">$125,430</div>
+          <div class="kpi-sub"><span class="kpi-badge up-bg">▲ +1.2%</span><span>vs yesterday</span></div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Daily P&amp;L</div>
+          <div class="kpi-value up">+2.4%</div>
+          <div class="kpi-sub"><span class="kpi-badge up-bg">+$2,914</span><span>unrealised incl.</span></div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Volatility Index</div>
+          <div class="kpi-value" style="color:var(--yellow);">14.2</div>
+          <div class="kpi-sub"><span class="kpi-badge" style="background:rgba(245,197,24,.12);color:var(--yellow);">Moderate</span><span>VIX-adj.</span></div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Max Drawdown</div>
+          <div class="kpi-value down">-5.1%</div>
+          <div class="kpi-sub"><span class="kpi-badge down-bg">-$6,397</span><span>30-day peak</span></div>
+        </article>
+      </div>
+
+      <div class="mid-row">
+
+        <article class="chart-panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                <rect x="3" y="4" width="3" height="5" rx=".5" stroke="var(--green)" fill="rgba(0,255,0,.15)"/>
+                <line x1="4.5" y1="2.5" x2="4.5" y2="4" stroke="var(--green)"/>
+                <line x1="4.5" y1="9"   x2="4.5" y2="11" stroke="var(--green)"/>
+                <rect x="8" y="5.5" width="3" height="5" rx=".5" stroke="var(--red)" fill="rgba(255,51,51,.15)"/>
+                <line x1="9.5" y1="3.5"  x2="9.5" y2="5.5"  stroke="var(--red)"/>
+                <line x1="9.5" y1="10.5" x2="9.5" y2="12"   stroke="var(--red)"/>
+              </svg>
+              Price Action Chart
+              <span style="font-size:11px;color:var(--muted);font-weight:400;">BTC/USD</span>
+            </div>
+            <div class="panel-actions">
+              <button class="btn-pill active" type="button">1H</button>
+              <button class="btn-pill" type="button">4H</button>
+              <button class="btn-pill" type="button">1D</button>
+              <button class="btn-pill" type="button">1W</button>
+            </div>
+          </div>
+          <div class="chart-body">
+            <div class="chart-svg-wrap">
+              <!-- Candlestick chart — fully managed by JS (renderPriceChart) -->
+              <svg id="priceChart" viewBox="0 0 600 200" preserveAspectRatio="none"
+                   aria-label="BTC/USD live candlestick chart" role="img"></svg>
+            </div>
+            <!-- Volume bars — fully managed by JS (renderPriceChart) -->
+            <div id="volumeStrip" style="height:28px;display:flex;align-items:flex-end;gap:2px;padding:0 4px;"></div>
+            <div style="font-size:10px;color:var(--muted);text-align:right;">Volume · 1H intervals</div>
+          </div>
+        </article>
+
+        <article class="sentiment-panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+                <circle cx="6.5" cy="6.5" r="5.5"/>
+                <path d="M4.5 8.5c.5.8 3.5.8 4 0"/>
+                <circle cx="4.5" cy="5" r=".7" fill="currentColor" stroke="none"/>
+                <circle cx="8.5" cy="5" r=".7" fill="currentColor" stroke="none"/>
+              </svg>
+              AI Sentiment
+              <span style="font-size:10px;color:var(--muted);font-weight:400;">NLP</span>
+            </div>
+          </div>
+          <div class="sentiment-body">
+            <div class="sentiment-score-block">
+              <div class="score-label">
+                <span class="up" style="font-weight:700;">Bullish</span>
+                <span id="bullScore" class="up" style="font-size:14px;font-weight:700;">72%</span>
+              </div>
+              <div class="score-bar-track"><div class="score-bar-fill fill-green" id="bullBar" style="width:72%"></div></div>
+            </div>
+            <div class="sentiment-score-block">
+              <div class="score-label">
+                <span class="down" style="font-weight:700;">Bearish</span>
+                <span id="bearScore" class="down" style="font-size:14px;font-weight:700;">28%</span>
+              </div>
+              <div class="score-bar-track"><div class="score-bar-fill fill-red" id="bearBar" style="width:28%"></div></div>
+            </div>
+            <div style="font-size:10px;color:var(--muted);margin-top:-6px;">Based on 847 news articles · Last updated 2 min ago</div>
+            <div class="nlp-news">
+              <div class="news-item bull"><div class="news-tag bull">▲ BULLISH</div>Fed signals pause in rate hikes; crypto markets surge on risk-on sentiment.</div>
+              <div class="news-item bear"><div class="news-tag bear">▼ BEARISH</div>Regulatory crackdown fears resurface as SEC reviews ETF applications.</div>
+              <div class="news-item bull"><div class="news-tag bull">▲ BULLISH</div>Institutional accumulation at support levels detected in on-chain data.</div>
+              <div class="news-item bear"><div class="news-tag bear">▼ BEARISH</div>Macro uncertainty persists; DXY strength weighs on risk assets broadly.</div>
+            </div>
+          </div>
+        </article>
+
+      </div>
+
+      <article class="trades-panel">
+        <div class="panel-header">
+          <div class="panel-title">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="1" y="3" width="12" height="9" rx="1.5"/>
+              <path d="M4 3V2M10 3V2M1 6h12"/>
+            </svg>
+            Active Algorithmic Trades
+            <span style="font-size:10.5px;background:rgba(59,130,212,.2);color:#7ab4f5;padding:1px 7px;border-radius:10px;font-weight:600;">6 positions</span>
+          </div>
+          <div style="font-size:11px;color:var(--muted);">Updates every 2s</div>
+        </div>
+        <div class="table-wrap">
+          <table aria-label="Active trade positions">
+            <thead>
+              <tr>
+                <th>Algorithm</th><th>Symbol</th><th>Direction</th>
+                <th>Entry Price</th><th>Current Price</th><th>Size</th>
+                <th>P&amp;L</th><th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="tradesBody"></tbody>
+          </table>
+        </div>
+      </article>
+
+    </section><!-- /page-dashboard -->
+
+
+    <!-- ══════════════════════════════════════
+         PAGE: ALGORITHM BACKTESTING
+    ═══════════════════════════════════════ -->
+    <section class="page-section" id="page-backtest" aria-label="Algorithm Backtesting">
+
+      <div class="page-hero">
+        <h2>Algorithm Backtesting</h2>
+        <p>Run historical simulations against your strategy parameters. Select a date range, choose an algorithm from your library, and inspect equity curves, drawdown profiles, and statistical significance metrics.</p>
+      </div>
+
+      <div class="kpi-row">
+        <article class="kpi-card">
+          <div class="kpi-label">Sharpe Ratio</div>
+          <div class="kpi-value up">2.41</div>
+          <div class="kpi-sub"><span class="kpi-badge up-bg">Excellent</span></div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Total Return</div>
+          <div class="kpi-value up">+38.7%</div>
+          <div class="kpi-sub"><span class="kpi-badge up-bg">vs +12.4% bench</span></div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Win Rate</div>
+          <div class="kpi-value" style="color:var(--yellow);">61.3%</div>
+          <div class="kpi-sub"><span class="kpi-badge" style="background:rgba(245,197,24,.12);color:var(--yellow);">426 / 695 trades</span></div>
+        </article>
+        <article class="kpi-card">
+          <div class="kpi-label">Max Drawdown</div>
+          <div class="kpi-value down">-8.2%</div>
+          <div class="kpi-sub"><span class="kpi-badge down-bg">Acceptable</span></div>
+        </article>
+      </div>
+
+      <article class="trades-panel">
+        <div class="panel-header">
+          <div class="panel-title">Saved Strategies</div>
+          <div style="font-size:11px;color:var(--muted);">3 strategies loaded</div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Strategy Name</th><th>Type</th><th>Period</th><th>Return</th><th>Sharpe</th><th>Trades</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr>
+                <td style="font-weight:700;color:#ccc;">MomentumAlpha v2.3</td><td>Trend-Following</td><td>Jan 2023 – Dec 2023</td>
+                <td class="up">+38.7%</td><td class="up">2.41</td><td>695</td><td><span class="badge badge-open">COMPLETE</span></td>
+              </tr>
+              <tr>
+                <td style="font-weight:700;color:#ccc;">MeanRev-v3</td><td>Mean Reversion</td><td>Jun 2023 – Dec 2023</td>
+                <td class="up">+21.2%</td><td style="color:var(--yellow);">1.87</td><td>312</td><td><span class="badge badge-open">COMPLETE</span></td>
+              </tr>
+              <tr>
+                <td style="font-weight:700;color:#ccc;">VolBreakout-II</td><td>Breakout</td><td>Jan 2024 – Present</td>
+                <td class="down">-3.1%</td><td class="down">0.64</td><td>88</td>
+                <td><span class="badge" style="background:rgba(245,197,24,.15);color:var(--yellow);">RUNNING</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="chart-panel">
+        <div class="panel-header"><div class="panel-title">Equity Curve — MomentumAlpha v2.3</div></div>
+        <div class="chart-body">
+          <div class="chart-svg-wrap" style="min-height:140px;">
+            <svg viewBox="0 0 600 140" preserveAspectRatio="none" aria-label="Equity curve" role="img">
+              <line x1="0" y1="35"  x2="600" y2="35"  stroke="#2a2a2a" stroke-width="1"/>
+              <line x1="0" y1="70"  x2="600" y2="70"  stroke="#2a2a2a" stroke-width="1"/>
+              <line x1="0" y1="105" x2="600" y2="105" stroke="#2a2a2a" stroke-width="1"/>
+              <polyline fill="none" stroke="#00FF00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                points="0,105 40,98 80,88 120,94 160,78 200,68 240,75 280,60 320,52 360,58 400,44 440,36 480,42 520,32 560,24 600,18"/>
+              <polygon fill="rgba(0,255,0,.07)"
+                points="0,105 40,98 80,88 120,94 160,78 200,68 240,75 280,60 320,52 360,58 400,44 440,36 480,42 520,32 560,24 600,18 600,130 0,130"/>
+            </svg>
+          </div>
+        </div>
+      </article>
+
+    </section><!-- /page-backtest -->
+
+
+    <!-- ══════════════════════════════════════
+         PAGE: RISK MANAGEMENT
+    ═══════════════════════════════════════ -->
+    <section class="page-section" id="page-risk" aria-label="Risk Management">
+
+      <div class="page-hero">
+        <h2>Risk Management</h2>
+        <p>Monitor portfolio-level exposure, value-at-risk estimates, concentration limits, and per-strategy drawdown guards. Hard stops are enforced at the execution layer.</p>
+      </div>
+
+      <div class="placeholder-grid">
+        <article class="placeholder-card">
+          <h4>Portfolio VaR (95%)</h4>
+          <div class="big-num down">-$4,218</div>
+          <div style="font-size:11px;color:var(--muted);">1-day, 95% confidence</div>
+        </article>
+        <article class="placeholder-card">
+          <h4>Portfolio VaR (99%)</h4>
+          <div class="big-num down">-$7,640</div>
+          <div style="font-size:11px;color:var(--muted);">1-day, 99% confidence</div>
+        </article>
+        <article class="placeholder-card">
+          <h4>Beta vs SPX</h4>
+          <div class="big-num" style="color:var(--yellow);">0.82</div>
+          <div style="font-size:11px;color:var(--muted);">Market correlation</div>
+        </article>
+      </div>
+
+      <article class="trades-panel">
+        <div class="panel-header"><div class="panel-title">Asset Class Exposure</div></div>
+        <div style="padding:16px;display:flex;flex-direction:column;gap:12px;">
+          <div class="placeholder-bar-row">
+            <span style="width:110px;flex-shrink:0;">Crypto</span>
+            <div class="mini-bar-track"><div class="mini-bar-fill fill-green" style="width:52%"></div></div>
+            <span style="width:36px;text-align:right;">52%</span>
+          </div>
+          <div class="placeholder-bar-row">
+            <span style="width:110px;flex-shrink:0;">Equities</span>
+            <div class="mini-bar-track"><div class="mini-bar-fill fill-green" style="width:28%"></div></div>
+            <span style="width:36px;text-align:right;">28%</span>
+          </div>
+          <div class="placeholder-bar-row">
+            <span style="width:110px;flex-shrink:0;">Commodities</span>
+            <div class="mini-bar-track"><div class="mini-bar-fill" style="width:12%;background:var(--yellow);"></div></div>
+            <span style="width:36px;text-align:right;">12%</span>
+          </div>
+          <div class="placeholder-bar-row">
+            <span style="width:110px;flex-shrink:0;">FX / DXY</span>
+            <div class="mini-bar-track"><div class="mini-bar-fill fill-red" style="width:8%"></div></div>
+            <span style="width:36px;text-align:right;">8%</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="trades-panel">
+        <div class="panel-header"><div class="panel-title">Hard Stop Rules</div></div>
+        <div class="table-wrap">
+          <table class="risk-table">
+            <thead><tr><th>Rule</th><th>Threshold</th><th>Current</th><th>Headroom</th><th>State</th></tr></thead>
+            <tbody>
+              <tr><td>Daily Loss Limit</td><td>-$5,000</td><td class="down">-$1,086</td><td class="up">$3,914</td><td><span class="badge badge-open">SAFE</span></td></tr>
+              <tr><td>Max Single Position</td><td>20%</td><td style="color:var(--yellow);">17.4%</td><td style="color:var(--yellow);">2.6%</td><td><span class="badge" style="background:rgba(245,197,24,.15);color:var(--yellow);">WARN</span></td></tr>
+              <tr><td>Portfolio Drawdown Guard</td><td>-10%</td><td class="down">-5.1%</td><td class="up">4.9%</td><td><span class="badge badge-open">SAFE</span></td></tr>
+              <tr><td>Leverage Cap</td><td>3.0×</td><td>1.8×</td><td class="up">1.2×</td><td><span class="badge badge-open">SAFE</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+    </section><!-- /page-risk -->
+
+
+    <!-- ══════════════════════════════════════
+         PAGE: SETTINGS
+    ═══════════════════════════════════════ -->
+    <section class="page-section" id="page-settings" aria-label="Settings">
+
+      <div class="page-hero">
+        <h2>Settings</h2>
+        <p>Configure data feed sources, notification preferences, risk guard parameters, and API credentials for connected brokerages.</p>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+
+        <article class="trades-panel">
+          <div class="panel-header"><div class="panel-title">General</div></div>
+          <div style="padding:14px 16px;">
+            <div style="display:flex;flex-direction:column;gap:18px;">
+              <div class="settings-group">
+                <label>Notifications</label>
+                <div class="settings-row"><span>Trade execution alerts</span><div class="toggle on" role="switch" aria-checked="true" tabindex="0"></div></div>
+                <div class="settings-row"><span>Risk guard triggers</span><div class="toggle on" role="switch" aria-checked="true" tabindex="0"></div></div>
+                <div class="settings-row"><span>Daily P&amp;L summary email</span><div class="toggle" role="switch" aria-checked="false" tabindex="0"></div></div>
+              </div>
+              <div class="settings-group">
+                <label>Display</label>
+                <div class="settings-row"><span>Compact table rows</span><div class="toggle" role="switch" aria-checked="false" tabindex="0"></div></div>
+                <div class="settings-row"><span>Show volume on charts</span><div class="toggle on" role="switch" aria-checked="true" tabindex="0"></div></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+        <article class="trades-panel">
+          <div class="panel-header"><div class="panel-title">Data Feeds &amp; API</div></div>
+          <div style="padding:14px 16px;">
+            <div style="display:flex;flex-direction:column;gap:18px;">
+              <div class="settings-group">
+                <label>Connected Feeds</label>
+                <div class="settings-row"><span>Binance WebSocket</span><span class="badge badge-open">CONNECTED</span></div>
+                <div class="settings-row"><span>Alpaca Market Data</span><span class="badge badge-open">CONNECTED</span></div>
+                <div class="settings-row"><span>Bloomberg Terminal API</span><span class="badge" style="background:rgba(255,51,51,.15);color:var(--red);">DISCONNECTED</span></div>
+              </div>
+              <div class="settings-group">
+                <label>Tick Simulation Interval</label>
+                <div class="settings-row"><span>Update frequency</span><span style="color:var(--accent);font-weight:700;font-size:12px;">2 000 ms</span></div>
+              </div>
+            </div>
+          </div>
+        </article>
+
+      </div>
+    </section><!-- /page-settings -->
+
+  </main>
+</div>
+
+<footer style="text-align:center;font-size:11px;color:#444;padding:10px;border-top:1px solid #1e1e1e;background:#121212;">
+  Made with IBM Bob
+</footer>
+
+<script>
+/* ─────────────────────────────────────────────────────────────────
+   1. TICKER DATA
+───────────────────────────────────────────────────────────────── */
+const TICKER_SYMBOLS = [
+  { sym: "BTC/USD", price: 67321.00, decimals: 2, volatility: 200 },
+  { sym: "ETH/USD", price:  3485.50, decimals: 2, volatility: 30  },
+  { sym: "SPX",     price:  5312.40, decimals: 2, volatility: 8   },
+  { sym: "NQ1!",    price: 18742.25, decimals: 2, volatility: 25  },
+  { sym: "GOLD",    price:  2334.80, decimals: 2, volatility: 5   },
+  { sym: "DXY",     price:   104.32, decimals: 2, volatility: 0.3 },
+];
+
+const tickerState = TICKER_SYMBOLS.map(t => ({ ...t, prev: t.price, current: t.price }));
+
+/* ── Utilities ── */
+function jitter(range)  { return (Math.random() * 2 - 1) * range; }
+function fmt(n, d)      { return n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }); }
+function clamp(v, lo, hi) { return Math.min(Math.max(v, lo), hi); }
+
+/* ─────────────────────────────────────────────────────────────────
+   2. CLOCK
+───────────────────────────────────────────────────────────────── */
+const clockEl = document.getElementById("clockDisplay");
+function updateClock() {
+  const now = new Date();
+  const pad = n => String(n).padStart(2, "0");
+  clockEl.textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())} UTC`;
+}
+updateClock();
+setInterval(updateClock, 1000);
+
+/* ─────────────────────────────────────────────────────────────────
+   3. LIVE TICKER
+───────────────────────────────────────────────────────────────── */
+function renderTickerDOM() {
+  const track = document.getElementById("tickerTrack");
+  track.innerHTML = "";
+  tickerState.forEach((t, i) => {
+    const item = document.createElement("div");
+    item.className = "ticker-item";
+    item.innerHTML =
+      `<span class="ticker-symbol">${t.sym}</span>` +
+      `<span class="ticker-price" id="tp-${i}">${fmt(t.current, t.decimals)}</span>` +
+      `<span class="ticker-change" id="tc-${i}">—</span>`;
+    track.appendChild(item);
+  });
+}
+
+function updateTicker() {
+  tickerState.forEach((t, i) => {
+    t.prev    = t.current;
+    const drift = (t.price - t.current) * 0.03;
+    t.current = Math.max(t.current + drift + jitter(t.volatility * 0.4), t.price * 0.5);
+
+    const diff = t.current - t.prev;
+    const pct  = (diff / t.prev) * 100;
+    const up   = diff >= 0;
+
+    const priceEl  = document.getElementById(`tp-${i}`);
+    const changeEl = document.getElementById(`tc-${i}`);
+    if (priceEl)  { priceEl.textContent  = fmt(t.current, t.decimals); priceEl.className  = `ticker-price ${up ? "up" : "down"}`; }
+    if (changeEl) { changeEl.textContent = `${up ? "▲" : "▼"} ${Math.abs(pct).toFixed(2)}%`; changeEl.className = `ticker-change ${up ? "up-bg" : "down-bg"}`; }
+  });
+
+  updateTradeRows();
+  updateSentiment();
+  updatePriceChart();
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   4. TRADES TABLE
+───────────────────────────────────────────────────────────────── */
+const TRADES = [
+  { algo: "MomentumAlpha", sym: "BTC/USD", dir: "LONG",  entry: 66800.00, size: 0.50 },
+  { algo: "MeanRev-v3",    sym: "ETH/USD", dir: "SHORT", entry:  3510.00, size: 5.00 },
+  { algo: "MacroGrid",     sym: "GOLD",    dir: "LONG",  entry:  2320.00, size: 10.0 },
+  { algo: "StatArb-II",    sym: "SPX",     dir: "LONG",  entry:  5290.00, size: 2.00 },
+  { algo: "VolBreakout",   sym: "NQ1!",    dir: "LONG",  entry: 18600.00, size: 1.00 },
+  { algo: "CarryTrend",    sym: "DXY",     dir: "SHORT", entry:   105.10, size: 100. },
+];
+
+function getTickerPrice(sym) { const m = tickerState.find(t => t.sym === sym); return m ? m.current : null; }
+function calcPnL(trade) {
+  const cur = getTickerPrice(trade.sym);
+  if (cur === null) return 0;
+  return trade.dir === "LONG" ? (cur - trade.entry) * trade.size : (trade.entry - cur) * trade.size;
+}
+
+function renderTradesDOM() {
+  const tbody = document.getElementById("tradesBody");
+  tbody.innerHTML = "";
+  TRADES.forEach((trade, i) => {
+    const cur = getTickerPrice(trade.sym) || trade.entry;
+    const pnl = calcPnL(trade);
+    const row = document.createElement("tr");
+    row.id = `trade-row-${i}`;
+    row.innerHTML =
+      `<td style="color:#ccc;font-weight:600;">${trade.algo}</td>` +
+      `<td style="font-weight:700;">${trade.sym}</td>` +
+      `<td><span class="badge ${trade.dir === "LONG" ? "badge-long" : "badge-short"}">${trade.dir}</span></td>` +
+      `<td>$${fmt(trade.entry, 2)}</td>` +
+      `<td id="trade-cur-${i}" class="${cur >= trade.entry ? "up" : "down"}">$${fmt(cur, 2)}</td>` +
+      `<td>${fmt(trade.size, 2)}</td>` +
+      `<td id="trade-pnl-${i}" class="${pnl >= 0 ? "up" : "down"}" style="font-weight:700;">${pnl >= 0 ? "+" : ""}$${fmt(pnl, 2)}</td>` +
+      `<td><span class="badge badge-open">OPEN</span></td>`;
+    tbody.appendChild(row);
+  });
+}
+
+function updateTradeRows() {
+  TRADES.forEach((trade, i) => {
+    const cur = getTickerPrice(trade.sym);
+    if (cur === null) return;
+    const pnl = calcPnL(trade);
+
+    const curEl = document.getElementById(`trade-cur-${i}`);
+    const pnlEl = document.getElementById(`trade-pnl-${i}`);
+    const rowEl = document.getElementById(`trade-row-${i}`);
+
+    if (curEl) { curEl.textContent = `$${fmt(cur, 2)}`; curEl.className = cur >= trade.entry ? "up" : "down"; }
+    if (pnlEl) { pnlEl.textContent = `${pnl >= 0 ? "+" : ""}$${fmt(pnl, 2)}`; pnlEl.className = pnl >= 0 ? "up" : "down"; pnlEl.style.fontWeight = "700"; }
+
+    // Restart flash animation by forcing reflow between class removal and re-add
+    if (rowEl) { rowEl.classList.remove("flash"); void rowEl.offsetWidth; rowEl.classList.add("flash"); }
+  });
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   5. PRICE ACTION CHART — dynamic candlestick + volume renderer
+
+   Data model:
+   • candleHistory[]   — rolling buffer of MAX_CANDLES closed OHLC candles
+   • liveCandle        — the in-progress candle that updates on every tick
+
+   On each ticker update (updatePriceChart):
+   1. liveCandle.close is set to the current BTC/USD price
+   2. liveCandle.high/low are extended if the new price exceeds them
+   3. Every TICKS_PER_CANDLE ticks the live candle is committed to the
+      history buffer (oldest entry is dropped), and a new live candle
+      opens at the previous close
+   4. renderPriceChart() redraws the full SVG from scratch each tick
+───────────────────────────────────────────────────────────────── */
+
+const CHART_W     = 600;
+const CHART_H     = 200;
+const CHART_PAD_L = 44;   // left margin for Y-axis price labels
+const CHART_PAD_R = 10;
+const MAX_CANDLES = 22;
+const SVGNS       = "http://www.w3.org/2000/svg";
+
+/**
+ * Per-timeframe config:
+ *   ticksPerCandle — how many 2s ticks form one closed candle
+ *                    (simulated; shorter TF = candles close faster)
+ *   volatility     — price swing range per tick for seeding history
+ *                    (longer TF = wider candles look more realistic)
+ */
+const TIMEFRAME_CONFIG = {
+  "1H": { ticksPerCandle:  3, volatility: 160 },
+  "4H": { ticksPerCandle:  6, volatility: 320 },
+  "1D": { ticksPerCandle: 10, volatility: 600 },
+  "1W": { ticksPerCandle: 18, volatility: 1400 },
+};
+
+// Active timeframe — changed by the pill buttons
+let activeTimeframe = "1H";
+
+/** Seeds the history buffer with OHLC candles for the given volatility range. */
+function buildInitialCandles(volatility) {
+  const out = [];
+  let price = 67321;
+  for (let i = 0; i < MAX_CANDLES; i++) {
+    const open  = price;
+    const close = open + jitter(volatility);
+    const high  = Math.max(open, close) + Math.abs(jitter(volatility * 0.5));
+    const low   = Math.min(open, close) - Math.abs(jitter(volatility * 0.5));
+    out.push({ open, high, low, close, vol: 0.3 + Math.random() * 0.7 });
+    price = close;
+  }
+  return out;
+}
+
+const candleHistory = buildInitialCandles(TIMEFRAME_CONFIG["1H"].volatility);
+
+// Live (in-progress) candle — opens at the last committed close
+let liveCandle = (() => {
+  const last = candleHistory[candleHistory.length - 1].close;
+  return { open: last, high: last, low: last, close: last, vol: 0.5 };
+})();
+
+let chartTickCount = 0;
+
+/**
+ * Called by updateTicker() every 2s.
+ * Advances the live candle, commits it on schedule, then redraws.
+ */
+function updatePriceChart() {
+  const btcPrice = getTickerPrice("BTC/USD");
+  if (btcPrice === null) return;
+
+  liveCandle.close = btcPrice;
+  if (btcPrice > liveCandle.high) liveCandle.high = btcPrice;
+  if (btcPrice < liveCandle.low)  liveCandle.low  = btcPrice;
+  liveCandle.vol = clamp(liveCandle.vol + jitter(0.15), 0.15, 1);
+
+  const { ticksPerCandle } = TIMEFRAME_CONFIG[activeTimeframe];
+  chartTickCount++;
+  if (chartTickCount >= ticksPerCandle) {
+    candleHistory.push({ ...liveCandle });
+    if (candleHistory.length > MAX_CANDLES) candleHistory.shift();
+    liveCandle = {
+      open: liveCandle.close, high: liveCandle.close,
+      low:  liveCandle.close, close: liveCandle.close, vol: 0.5,
+    };
+    chartTickCount = 0;
+  }
+
+  renderPriceChart();
+}
+
+/**
+ * Redraws the SVG candlestick chart and the volume bar strip from scratch.
+ * Uses createElementNS so no innerHTML is needed inside the SVG.
+ */
+function renderPriceChart() {
+  const svg   = document.getElementById("priceChart");
+  const strip = document.getElementById("volumeStrip");
+  if (!svg || !strip) return;
+
+  const allCandles = [...candleHistory, liveCandle];
+
+  // Compute visible price range with padding
+  let priceMin = Infinity, priceMax = -Infinity;
+  allCandles.forEach(c => {
+    if (c.low  < priceMin) priceMin = c.low;
+    if (c.high > priceMax) priceMax = c.high;
+  });
+  const pad = (priceMax - priceMin) * 0.08 || 50;
+  priceMin -= pad;
+  priceMax += pad;
+
+  // Maps a price to SVG Y (high price → small Y)
+  const pY = p => CHART_H - ((p - priceMin) / (priceMax - priceMin)) * CHART_H;
+
+  // Helper: create an SVG element with attributes
+  const el = (tag, attrs) => {
+    const node = document.createElementNS(SVGNS, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+    return node;
+  };
+
+  svg.innerHTML = "";
+
+  // Grid lines + Y-axis labels at 4 levels
+  [0.1, 0.37, 0.63, 0.9].forEach(frac => {
+    const y     = CHART_H * frac;
+    const price = priceMax - frac * (priceMax - priceMin);
+    svg.appendChild(el("line", { x1: 0, y1: y, x2: CHART_W, y2: y, stroke: "#2a2a2a", "stroke-width": 1 }));
+    const lbl = el("text", { x: 3, y: y - 3, fill: "#555", "font-size": 9, "font-family": "monospace" });
+    lbl.textContent = price.toLocaleString("en-US", { maximumFractionDigits: 0 });
+    svg.appendChild(lbl);
+  });
+
+  // Candle geometry
+  const plotW  = CHART_W - CHART_PAD_L - CHART_PAD_R;
+  const slotW  = plotW / allCandles.length;
+  const bodyW  = Math.max(slotW * 0.55, 4);
+
+  allCandles.forEach((c, i) => {
+    const isLive = i === allCandles.length - 1;
+    const bull   = c.close >= c.open;
+    const color  = bull ? "#00FF00" : "#FF3333";
+    const fill   = bull ? "rgba(0,255,0,.2)" : "rgba(255,51,51,.2)";
+    const cx     = CHART_PAD_L + i * slotW + slotW / 2;
+    const bodyTop = pY(Math.max(c.open, c.close));
+    const bodyBot = pY(Math.min(c.open, c.close));
+    const bodyH   = Math.max(bodyBot - bodyTop, 1);
+
+    // Upper wick
+    svg.appendChild(el("line", { x1: cx, y1: pY(c.high), x2: cx, y2: bodyTop,
+      stroke: isLive ? color : "#555", "stroke-width": 1 }));
+    // Lower wick
+    svg.appendChild(el("line", { x1: cx, y1: bodyBot, x2: cx, y2: pY(c.low),
+      stroke: isLive ? color : "#555", "stroke-width": 1 }));
+    // Body
+    svg.appendChild(el("rect", {
+      x: cx - bodyW / 2, y: bodyTop, width: bodyW, height: bodyH,
+      fill, stroke: color, "stroke-width": isLive ? 1.5 : 1, rx: 1,
+    }));
+  });
+
+  // Current-price dashed line + label
+  const cpY = pY(liveCandle.close);
+  svg.appendChild(el("line", { x1: 0, y1: cpY, x2: CHART_W, y2: cpY,
+    stroke: "rgba(59,130,212,.5)", "stroke-width": 1, "stroke-dasharray": "4 3" }));
+  const lbl = el("text", {
+    x: CHART_W - CHART_PAD_R - 2, y: cpY - 3,
+    fill: "#3b82d4", "font-size": 9, "font-family": "monospace", "text-anchor": "end",
+  });
+  lbl.textContent = liveCandle.close.toLocaleString("en-US", { maximumFractionDigits: 0 });
+  svg.appendChild(lbl);
+
+  // Volume strip
+  const maxVol = Math.max(...allCandles.map(c => c.vol));
+  strip.innerHTML = "";
+  allCandles.forEach(c => {
+    const bull = c.close >= c.open;
+    const bar  = document.createElement("div");
+    bar.style.cssText =
+      `flex:1;height:${Math.round((c.vol / maxVol) * 100)}%;` +
+      `border-radius:1px 1px 0 0;` +
+      `background:${bull ? "rgba(0,255,0,.25)" : "rgba(255,51,51,.25)"};`;
+    strip.appendChild(bar);
+  });
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   6. SENTIMENT DRIFT  (was 5)
+───────────────────────────────────────────────────────────────── */
+let bullishScore = 72;
+function updateSentiment() {
+  bullishScore = clamp(bullishScore + jitter(3), 20, 85);
+  const bullPct = Math.round(bullishScore);
+  const bearPct = 100 - bullPct;
+  const bullBar   = document.getElementById("bullBar");
+  const bearBar   = document.getElementById("bearBar");
+  const bullScore = document.getElementById("bullScore");
+  const bearScore = document.getElementById("bearScore");
+  if (bullBar)   bullBar.style.width   = `${bullPct}%`;
+  if (bearBar)   bearBar.style.width   = `${bearPct}%`;
+  if (bullScore) bullScore.textContent = `${bullPct}%`;
+  if (bearScore) bearScore.textContent = `${bearPct}%`;
+}
+
+/* ─────────────────────────────────────────────────────────────────
+   6. SPA NAVIGATION
+───────────────────────────────────────────────────────────────── */
+const navItems     = document.querySelectorAll(".nav-item[data-page]");
+const pageSections = document.querySelectorAll(".page-section");
+
+function navigateTo(pageId) {
+  // Hide all sections
+  pageSections.forEach(sec => sec.classList.remove("active"));
+  // Show target
+  const target = document.getElementById(pageId);
+  if (target) target.classList.add("active");
+  // Sync nav state
+  navItems.forEach(item => {
+    const isActive = item.dataset.page === pageId;
+    item.classList.toggle("active", isActive);
+    isActive ? item.setAttribute("aria-current", "page") : item.removeAttribute("aria-current");
+  });
+}
+
+navItems.forEach(item => {
+  item.addEventListener("click", () => navigateTo(item.dataset.page));
+  item.addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); navigateTo(item.dataset.page); }
+  });
+});
+
+/* ─────────────────────────────────────────────────────────────────
+   7. TOGGLE SWITCHES
+───────────────────────────────────────────────────────────────── */
+document.querySelectorAll(".toggle").forEach(toggle => {
+  function flip() {
+    const nowOn = toggle.classList.toggle("on");
+    toggle.setAttribute("aria-checked", String(nowOn));
+  }
+  toggle.addEventListener("click", flip);
+  toggle.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } });
+});
+
+/* ─────────────────────────────────────────────────────────────────
+   8. TIMEFRAME PILLS
+───────────────────────────────────────────────────────────────── */
+document.querySelectorAll(".btn-pill").forEach(btn => {
+  btn.addEventListener("click", () => {
+    // Deactivate siblings, activate clicked pill
+    btn.closest(".panel-actions").querySelectorAll(".btn-pill").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+
+    // If this is a chart timeframe pill, switch the chart
+    const tf = btn.textContent.trim().toUpperCase();
+    if (TIMEFRAME_CONFIG[tf]) {
+      activeTimeframe  = tf;
+      chartTickCount   = 0;
+
+      // Rebuild history with the new timeframe's volatility, then redraw
+      const { volatility } = TIMEFRAME_CONFIG[tf];
+      const fresh = buildInitialCandles(volatility);
+      candleHistory.length = 0;
+      fresh.forEach(c => candleHistory.push(c));
+
+      // Reset live candle to open at the new history's last close
+      const last = candleHistory[candleHistory.length - 1].close;
+      liveCandle.open  = last;
+      liveCandle.high  = last;
+      liveCandle.low   = last;
+      liveCandle.close = last;
+      liveCandle.vol   = 0.5;
+
+      renderPriceChart();
+    }
+  });
+});
+
+/* ─────────────────────────────────────────────────────────────────
+   9. INIT
+───────────────────────────────────────────────────────────────── */
+(function init() {
+  renderTickerDOM();
+  renderTradesDOM();
+  renderPriceChart();          // draw chart immediately on load
+  setInterval(updateTicker, 2000);
+})();
+</script>
+</body>
+</html>
